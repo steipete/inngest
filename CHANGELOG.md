@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Refresh Node.js type definitions, Oxfmt, and Oxlint after the three-day cooldown while retaining Node.js 20 support and patched dependency overrides. Thanks @dependabot.
+
 - Refresh Axios, dotenv, Oxfmt, Oxlint, and compatible development-tool dependencies after the three-day cooldown while preserving Node.js 20 support and security overrides. Thanks @dependabot. (#37)
 
 ## [0.10.7] - 2026-11-15
