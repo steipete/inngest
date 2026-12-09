@@ -275,15 +275,6 @@ export class InngestClient {
             } satisfies CancellationResponse;
           }
         }
-
-        // Documented bulk-cancel success is a top-level { id } with no status.
-        if (typeof direct.id === "string" && direct.id.length > 0) {
-          const status = typeof direct.status === "string" ? direct.status : "pending";
-          return {
-            cancellation_id: direct.id,
-            status,
-          } satisfies CancellationResponse;
-        }
       }
 
       return payload;

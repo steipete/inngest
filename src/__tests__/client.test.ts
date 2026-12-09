@@ -470,7 +470,7 @@ describe("InngestClient", () => {
       expect(result).toEqual(mockResponse);
     });
 
-    it("maps a documented top-level id and rejects a body with no id", async () => {
+    it("keeps a wrapped cancellation id and rejects a body with no id", async () => {
       const validRequest = {
         app_id: "my-app",
         function_id: "test-function",
@@ -478,7 +478,7 @@ describe("InngestClient", () => {
       };
       const mockAxiosInstance = mockedAxios.create();
       vi.mocked(mockAxiosInstance.post).mockResolvedValueOnce({
-        data: { id: "01HWAVJ8ASQ5C3FXV32JS9DV9Q" },
+        data: { data: { id: "01HWAVJ8ASQ5C3FXV32JS9DV9Q" } },
       });
 
       const result = await client.bulkCancel(validRequest);
