@@ -470,6 +470,27 @@ describe("InngestClient", () => {
       expect(result).toEqual(mockResponse);
     });
 
+    it("maps a documented top-level id and rejects a body with no id", async () => {
+      const validRequest = {
+        app_id: "my-app",
+        function_id: "test-function",
+        started_after: "2024-01-01T00:00:00Z",
+      };
+      const mockAxiosInstance = mockedAxios.create();
+      vi.mocked(mockAxiosInstance.post).mockResolvedValueOnce({
+        data: { id: "01HWAVJ8ASQ5C3FXV32JS9DV9Q" },
+      });
+
+      const result = await client.bulkCancel(validRequest);
+      expect(result).toEqual({
+        cancellation_id: "01HWAVJ8ASQ5C3FXV32JS9DV9Q",
+        status: "pending",
+      });
+
+      vi.mocked(mockAxiosInstance.post).mockResolvedValueOnce({ data: { ok: true } });
+      await expect(client.bulkCancel(validRequest)).rejects.toThrow();
+    });
+
     it("should throw error for invalid request", async () => {
       const invalidRequest = {
         started_after: "invalid-date",

@@ -275,13 +275,18 @@ export class InngestClient {
             } satisfies CancellationResponse;
           }
         }
+
+        // Documented bulk-cancel success is a top-level { id } with no status.
+        if (typeof direct.id === "string" && direct.id.length > 0) {
+          const status = typeof direct.status === "string" ? direct.status : "pending";
+          return {
+            cancellation_id: direct.id,
+            status,
+          } satisfies CancellationResponse;
+        }
       }
 
-      // Fallback to a sentinel so Zod surfaces a useful validation error instead of crashing.
-      return {
-        cancellation_id: "unknown",
-        status: "pending",
-      } satisfies CancellationResponse;
+      return payload;
     })();
 
     return this.validateResponse<CancellationResponse>(normalized, CancellationResponseSchema);
