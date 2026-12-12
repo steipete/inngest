@@ -165,6 +165,8 @@ inngest list --format json | jq '[.runs[] | {id: .run_id, status, function: .fun
 
 ### Watch Runs in Real-time
 
+A failed lookup stops the watch, prints the error once, and exits with status 1, including failures after polling has started. Completed watches exit successfully.
+
 ```bash
 # Watch a specific run (updates every 5 seconds)
 inngest watch --run 01HWAVJ8ASQ5C3FXV32JS9DV9Q
@@ -181,7 +183,7 @@ inngest watch --run 01HWAVJ8ASQ5C3FXV32JS9DV9Q --timeout 30
 
 ### Cancel Runs
 
-Bulk cancellation requires a past ISO 8601 `--before` timestamp. If supplied,
+Bulk cancellation requires a past ISO 8601 `--before` timestamp. A successful API response must contain a cancellation ID; malformed success bodies are reported as errors. If supplied,
 `--after` must be earlier than `--before`. Dry runs validate the same bounds.
 
 ```bash

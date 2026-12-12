@@ -17,6 +17,7 @@ const baseRun: InngestRun = {
 };
 
 describe("RunWatcher", () => {
+  const originalExitCode = process.exitCode;
   let consoleClearSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
@@ -27,6 +28,7 @@ describe("RunWatcher", () => {
 
   afterEach(() => {
     consoleClearSpy.mockRestore();
+    process.exitCode = originalExitCode;
     vi.useRealTimers();
     vi.clearAllMocks();
   });
@@ -119,5 +121,31 @@ describe("RunWatcher", () => {
     expect(displayRunDetails).toHaveBeenCalled();
     expect(displayInfo).toHaveBeenLastCalledWith("All runs completed");
     expect(vi.getTimerCount()).toBe(0);
+  });
+  it.each([
+    ["run", false],
+    ["run", true],
+    ["event", false],
+    ["event", true],
+  ] as const)("fails a %s watch when a lookup rejects (later=%s)", async (kind, later) => {
+    process.exitCode = undefined;
+    const lookup = vi.fn();
+    if (later) lookup.mockResolvedValueOnce(kind === "run" ? baseRun : [baseRun]);
+    lookup.mockRejectedValue(new Error("synthetic lookup failure"));
+    const watcher = new RunWatcher({
+      getRun: lookup,
+      getEventRuns: lookup,
+    } as unknown as InngestClient);
+    const listeners = process.listenerCount("SIGINT");
+    if (kind === "run") await watcher.watchRun(baseRun.run_id, { pollInterval: 1000 });
+    else await watcher.watchEventRuns(baseRun.run_id, { pollInterval: 1000 });
+    if (later) await vi.advanceTimersByTimeAsync(1000);
+    expect(process.exitCode).toBe(1);
+    expect(displayError).toHaveBeenCalledOnce();
+    expect(displayError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "synthetic lookup failure" }),
+    );
+    expect(vi.getTimerCount()).toBe(0);
+    expect(process.listenerCount("SIGINT")).toBe(listeners);
   });
 });
