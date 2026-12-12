@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Exit watches with status 1 when an initial or later lookup fails, printing the error once. Thanks @SebTardif (#41).
+- Reject successful bulk-cancellation responses that omit the cancellation ID instead of reporting a fabricated ID. Thanks @SebTardif (#40).
+
 ### Changed
+
+- Refresh Axios, Vite, Oxfmt, Oxlint and setup-node after the three-day cooldown, retaining Node.js 20 support. Thanks @dependabot (#42, #43).
 
 - Refresh Node.js type definitions, Oxfmt, and Oxlint after the three-day cooldown while retaining Node.js 20 support and patched dependency overrides. Thanks @dependabot.
 

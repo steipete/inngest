@@ -60,6 +60,7 @@ export class RunWatcher {
       } catch (error) {
         displayError(error as Error);
         this.stopWatching();
+        process.exitCode = 1;
       }
     };
 
@@ -116,6 +117,7 @@ export class RunWatcher {
       } catch (error) {
         displayError(error as Error);
         this.stopWatching();
+        process.exitCode = 1;
       }
     };
 

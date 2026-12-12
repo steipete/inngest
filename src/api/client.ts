@@ -277,11 +277,7 @@ export class InngestClient {
         }
       }
 
-      // Fallback to a sentinel so Zod surfaces a useful validation error instead of crashing.
-      return {
-        cancellation_id: "unknown",
-        status: "pending",
-      } satisfies CancellationResponse;
+      return payload;
     })();
 
     return this.validateResponse<CancellationResponse>(normalized, CancellationResponseSchema);

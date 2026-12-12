@@ -27,16 +27,37 @@ const job = {
 };
 const requests = [];
 let rejectAuth = false;
+let cancellationPayload = { data: { id: runId, status: "pending" } };
+let watchMode;
+let watchRequests = 0;
 
 const server = createServer((request, response) => {
   requests.push(`${request.method} ${request.url}`);
   response.setHeader("Content-Type", "application/json");
+  if (watchMode) {
+    watchRequests += 1;
+    if (watchMode === "fail" || (watchMode === "later" && watchRequests > 1)) {
+      response.writeHead(401).end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    const watchRun = {
+      ...run,
+      status: watchMode === "complete" && watchRequests > 1 ? "Completed" : "Running",
+    };
+    response.end(
+      JSON.stringify({ data: request.url.includes("/events/") ? [watchRun] : watchRun }),
+    );
+    return;
+  }
   if (
     rejectAuth ||
     request.headers.authorization !== "Bearer local-smoke-placeholder" ||
     request.headers["x-inngest-env"] !== "branch/smoke"
   ) {
     response.writeHead(401).end(JSON.stringify({ error: "Unauthorized" }));
+  } else if (request.method === "POST" && request.url === "/v1/cancellations") {
+    request.resume();
+    response.end(JSON.stringify(cancellationPayload));
   } else if (request.method === "GET" && request.url === `/v1/runs/${runId}`) {
     response.end(JSON.stringify({ data: run }));
   } else if (request.method === "GET" && request.url === `/v1/runs/${runId}/jobs`) {
@@ -101,8 +122,46 @@ try {
     `GET /v1/runs/${runId}/jobs`,
     `GET /v1/runs/${runId}`,
   ]);
+
+  rejectAuth = false;
+  const cancelArgs = [
+    "cancel",
+    "--function",
+    "fixture",
+    "--app-id",
+    "fixture",
+    "--before",
+    "2020-01-01T00:00:00Z",
+    "--yes",
+  ];
+  assert.match(await cli(cancelArgs), new RegExp(`Bulk cancellation initiated: ${runId}`));
+  cancellationPayload = { ok: true };
+  await assert.rejects(cli(cancelArgs), (error) => {
+    assert.equal(error.code, 1);
+    assert.match(error.stderr, /validation failed/i);
+    assert.doesNotMatch(error.stdout, /Bulk cancellation initiated/);
+    return true;
+  });
+
+  for (const selector of ["--run", "--event"]) {
+    for (const mode of ["fail", "later"]) {
+      watchMode = mode;
+      watchRequests = 0;
+      await assert.rejects(cli(["watch", selector, runId, "--interval", "1"]), (error) => {
+        assert.equal(error.code, 1);
+        assert.equal((error.stderr.match(/Authentication failed \(401\)/g) ?? []).length, 1);
+        assert.doesNotMatch(error.stderr, /local-smoke-placeholder/);
+        return true;
+      });
+      assert.equal(watchRequests, mode === "fail" ? 1 : 2);
+    }
+    watchMode = "complete";
+    watchRequests = 0;
+    assert.match(await cli(["watch", selector, runId, "--interval", "1"]), /completed/);
+    assert.equal(watchRequests, 2);
+  }
   console.log(
-    `PASS: built CLI, ${requests.length} local HTTP requests, JSON/table output, and 401 handling`,
+    `PASS: built CLI, ${requests.length} local HTTP requests, JSON/table output, cancellation validation, and watch exit status`,
   );
 } finally {
   await new Promise((resolve, reject) =>
