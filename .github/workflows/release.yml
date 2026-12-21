@@ -30,7 +30,7 @@ jobs:
       dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
       node-version: "24"
       package-manager: pnpm
-      package-manager-version: "10.34.5"
+      package-manager-version: "12.30.1"
       build-command: pnpm build
       test-command: pnpm check && pnpm test:smoke
       smoke-command: >-

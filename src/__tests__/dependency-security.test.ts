@@ -6,12 +6,14 @@ const lockfile = readFileSync(new URL("../../pnpm-lock.yaml", import.meta.url), 
 describe("dependency security floors", () => {
   for (const [name, minimum] of [
     ["follow-redirects", [1, 16, 2]],
+    ["semver", [7, 8, 6]],
     ["tinypool", [2, 1, 2]],
     ["source-map-js", [1, 2, 2]],
   ] as const) {
     it(`locks every ${name} instance to a patched release`, () => {
       const versions = [...lockfile.matchAll(new RegExp(`^  ${name}@([^:]+):`, "gm"))].map(
-        (match) => match[1],
+        // Snapshot keys append the peer dependency graph in parentheses.
+        (match) => match[1].split("(", 1)[0],
       );
       expect(versions.length).toBeGreaterThan(0);
       for (const version of versions) {

@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Remove the unused Ora dependency, update the build and test tools, and patch semver in the coverage toolchain. Thanks @dependabot (#44).
+
 - Refresh Axios, Vite, Oxfmt, Oxlint and setup-node after the three-day cooldown, retaining Node.js 20 support. Thanks @dependabot (#42, #43).
 
 - Refresh Node.js type definitions, Oxfmt, and Oxlint after the three-day cooldown while retaining Node.js 20 support and patched dependency overrides. Thanks @dependabot.
