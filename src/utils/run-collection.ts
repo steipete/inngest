@@ -2,90 +2,29 @@ import type { InngestClient } from "../api/client.js";
 import type { InngestRun } from "../api/types.js";
 
 const SAFETY_LIMIT = 1000;
-
-export interface CollectRunsOptions {
-  status?: string;
-  function_id?: string;
-  cursor?: string;
-  limit: number;
-  after?: string;
-  before?: string;
-  hours?: number;
-  fetchAll?: boolean;
-}
-
-export interface CollectRunsCallbacks {
-  onProgress?: (message: string) => void;
-}
-
-export interface CollectRunsResult {
-  runs: InngestRun[];
-  hasMore: boolean;
-  nextCursor: string | null;
-}
+type Query = NonNullable<Parameters<InngestClient["listRuns"]>[0]>;
 
 export async function collectRuns(
   client: InngestClient,
-  options: CollectRunsOptions,
-  callbacks: CollectRunsCallbacks = {},
-): Promise<CollectRunsResult> {
+  query: Query,
+  all: boolean,
+  onProgress?: (message: string) => void,
+) {
   const runs: InngestRun[] = [];
-  let cursorForRequest = options.cursor;
-  let nextCursor: string | null = null;
-  let hasMoreAvailable = false;
+  const page = { ...query };
+  if (all) page.limit = 100;
 
   while (true) {
-    const listOptions: {
-      status?: string;
-      function_id?: string;
-      cursor?: string;
-      limit?: number;
-      after?: string;
-      before?: string;
-      hours?: number;
-    } = {
-      limit: options.fetchAll ? 100 : options.limit,
-    };
+    const { data, has_more, cursor } = await client.listRuns({ ...page });
+    runs.push(...data);
+    const nextCursor = has_more && cursor ? cursor : null;
+    if (!all || !nextCursor) return { runs, nextCursor };
 
-    if (options.status) listOptions.status = options.status;
-    if (options.function_id) listOptions.function_id = options.function_id;
-    if (cursorForRequest) listOptions.cursor = cursorForRequest;
-    if (options.after) listOptions.after = options.after;
-    if (options.before) listOptions.before = options.before;
-    if (typeof options.hours === "number") listOptions.hours = options.hours;
-
-    const response = await client.listRuns(listOptions);
-
-    runs.push(...response.data);
-
-    if (response.cursor) {
-      nextCursor = response.cursor;
+    onProgress?.(`Fetched ${runs.length} runs, continuing...`);
+    if (runs.length >= SAFETY_LIMIT) {
+      onProgress?.(`Reached maximum of ${SAFETY_LIMIT} runs for safety`);
+      return { runs, nextCursor };
     }
-
-    hasMoreAvailable = Boolean(response.has_more && response.cursor);
-
-    if (!(options.fetchAll && response.has_more && response.cursor)) {
-      break;
-    }
-
-    cursorForRequest = response.cursor;
-
-    if (options.fetchAll && callbacks.onProgress) {
-      callbacks.onProgress(`Fetched ${runs.length} runs, continuing...`);
-    }
-
-    if (options.fetchAll && runs.length >= SAFETY_LIMIT) {
-      hasMoreAvailable = true;
-      if (callbacks.onProgress) {
-        callbacks.onProgress("Reached maximum of 1000 runs for safety");
-      }
-      break;
-    }
+    page.cursor = nextCursor;
   }
-
-  return {
-    runs,
-    hasMore: hasMoreAvailable,
-    nextCursor,
-  };
 }

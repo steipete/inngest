@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
 import chalk from "chalk";
 import { Command } from "commander";
 import { createCancelCommand } from "./commands/cancel.js";
@@ -17,14 +15,11 @@ const program = new Command();
 
 const resolvedVersion = (() => {
   try {
-    const currentDir = path.dirname(fileURLToPath(import.meta.url));
-    const pkgPath = path.resolve(currentDir, "../package.json");
-    const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: string };
-    if (pkg.version) {
-      return pkg.version;
-    }
-  } catch {}
-  return "unknown";
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    return pkg.version || "unknown";
+  } catch {
+    return "unknown";
+  }
 })();
 
 program
@@ -67,7 +62,6 @@ program
     },
   });
 
-// Add commands
 program.addCommand(createStatusCommand());
 program.addCommand(createListCommand());
 program.addCommand(createWatchCommand());
@@ -75,36 +69,26 @@ program.addCommand(createCancelCommand());
 program.addCommand(createJobsCommand());
 program.addCommand(createCancellationStatusCommand());
 
-// Handle help and version cleanly without showing errors
 program.exitOverride((err) => {
-  // Check for help - Commander uses 'commander.helpDisplayed' code
-  if (err.code === "commander.helpDisplayed") {
+  if (err.code === "commander.helpDisplayed" || err.code === "commander.version") {
     process.exit(0);
   }
-  if (err.code === "commander.version") {
-    process.exit(0);
-  }
-  // For other errors, display them properly and exit
   displayError(err);
   process.exit(1);
 });
 
-// Show help if no command provided
 if (process.argv.length <= 2) {
   program.outputHelp();
   process.exit(0);
 }
 
-// Parse arguments
 program.parse();
 
-// Handle unhandled promise rejections
 process.on("unhandledRejection", (reason, promise) => {
   console.error("Unhandled Rejection at:", promise, "reason:", reason);
   process.exit(1);
 });
 
-// Handle uncaught exceptions (but not help)
 process.on("uncaughtException", (error) => {
   // Don't show error for help output
   if (error.message?.includes("(outputHelp)")) {

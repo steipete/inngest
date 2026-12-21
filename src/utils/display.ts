@@ -101,27 +101,11 @@ export async function displayRunDetails(
     console.log(`${chalk.bold("Duration:")} ${formatDuration(run.run_started_at)} (running)`);
   }
 
-  // Display event input data if available
-  let inputData: unknown = null;
-
-  // First check if we have cached input data for this run
-  if (client) {
-    const cachedInputData = client.getInputDataForRun(run.run_id);
-    if (cachedInputData) {
-      inputData = cachedInputData;
-    }
-  }
-
-  // Fallback to fetching event data via API if not available and we have a client
+  let inputData = client?.getInputDataForRun(run.run_id);
   if (!inputData && client && run.event_id) {
-    try {
-      const eventData = await client.getEvent(run.event_id);
-      if (eventData?.data) {
-        inputData = eventData.data;
-      }
-    } catch {
-      // Silently ignore errors fetching event data
-    }
+    // Input enrichment is optional. The run itself is already available.
+    const event = await client.getEvent(run.event_id).catch(() => null);
+    inputData = event?.data;
   }
 
   if (inputData) {
@@ -209,24 +193,7 @@ export function outputJSON(data: unknown): void {
   console.log(JSON.stringify(data, null, 2));
 }
 
-export function prepareRunsForJSON(runs: InngestRun[]): unknown {
-  return runs.map((run) => ({
-    run_id: run.run_id,
-    status: run.status,
-    function_id: run.function_id,
-    function_name: run.function_name,
-    function_version: run.function_version,
-    event_id: run.event_id,
-    run_started_at: run.run_started_at,
-    ended_at: run.ended_at,
-    output: run.output,
-  }));
-}
-
-export function prepareRunDetailsForJSON(
-  run: InngestRun | InngestRunWithEvent,
-  inputData?: unknown,
-): unknown {
+function runFields(run: InngestRun) {
   return {
     run_id: run.run_id,
     status: run.status,
@@ -237,8 +204,18 @@ export function prepareRunDetailsForJSON(
     run_started_at: run.run_started_at,
     ended_at: run.ended_at,
     output: run.output,
-    input_data: inputData || null,
   };
+}
+
+export function prepareRunsForJSON(runs: InngestRun[]): unknown {
+  return runs.map(runFields);
+}
+
+export function prepareRunDetailsForJSON(
+  run: InngestRun | InngestRunWithEvent,
+  inputData?: unknown,
+): unknown {
+  return { ...runFields(run), input_data: inputData || null };
 }
 
 export function prepareJobsForJSON(jobs: InngestJob[]): unknown {
