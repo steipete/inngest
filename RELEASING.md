@@ -2,7 +2,7 @@
 
 The package is `@steipete/inngest`, with the `inngest` executable. Node.js 20 or newer is required. npm is the install channel; GitHub Releases contain the same verified npm archive and checksums. There are no native binaries, Homebrew formula, or appcast.
 
-Publication runs through [release.yml](.github/workflows/release.yml), using [`openclaw/release-workflows`' npm archetype at `@v1`](https://github.com/openclaw/release-workflows/blob/v1/README.md). It freezes the protected source commit, builds with pnpm 10.34.5 and Node.js 24, verifies the packed CLI on independent x64 and arm64 runners, publishes those exact bytes with npm trusted publishing, verifies registry integrity and provenance, and creates the GitHub Release. Stable versions use `latest`; prereleases use `next`. The runtime minimum remains Node.js 20.
+Publication runs through [release.yml](.github/workflows/release.yml), using [`openclaw/release-workflows`' npm archetype at `@v1`](https://github.com/openclaw/release-workflows/blob/v1/README.md). It freezes the protected source commit, builds with pnpm 12.30.1 and Node.js 24, verifies the packed CLI on independent x64 and arm64 runners, publishes those exact bytes with npm trusted publishing, verifies registry integrity and provenance, and creates the GitHub Release. Stable versions use `latest`; prereleases use `next`. The runtime minimum remains Node.js 20.
 
 ## Publisher prerequisite
 

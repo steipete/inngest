@@ -29,8 +29,8 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsgo",
-    "dev": "tsgo --watch",
+    "build": "tsc",
+    "dev": "tsc --watch",
     "start": "node dist/cli.js",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -49,20 +49,18 @@
     "cli-table3": "^0.6.5",
     "commander": "^14.0.3",
     "dotenv": "^18.0.10",
-    "ora": "^9.4.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "@typescript/native-preview": "7.0.0-dev.20260707.2",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^4.1.12",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.97.0",
-    "typescript": "^7.0.2",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=20.0.0"
   },
-  "packageManager": "pnpm@10.34.5"
+  "packageManager": "pnpm@12.30.1"
 }
