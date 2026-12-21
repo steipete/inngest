@@ -1,156 +1,111 @@
 import type { InngestClient } from "../api/client.js";
+import type { InngestRun } from "../api/types.js";
 import { displayError, displayInfo, displayRunDetails } from "./display.js";
 
 export interface WatchOptions {
-  pollInterval: number; // in milliseconds
-  maxDuration?: number | undefined; // in milliseconds, optional timeout
+  pollInterval: number; // milliseconds
+  maxDuration?: number | undefined; // milliseconds
+}
+
+function isActive(run: InngestRun): boolean {
+  return run.status === "Running" || run.status === "Queued";
 }
 
 export class RunWatcher {
-  private client: InngestClient;
-  private isWatching = false;
-  private intervalId: NodeJS.Timeout | null = null;
-  private sigintArmed = false;
-  // 128 + SIGINT. Stopping a watch must not look like a successful command.
+  private active: { timer?: NodeJS.Timeout } | undefined;
   private readonly onSigint = (): void => {
     this.stopWatching();
     displayInfo("Stopping watch...");
     process.exit(130);
   };
 
-  constructor(client: InngestClient) {
-    this.client = client;
-  }
+  constructor(private readonly client: InngestClient) {}
 
   async watchRun(runId: string, options: WatchOptions): Promise<void> {
-    if (this.isWatching) {
-      throw new Error("Already watching a run");
-    }
-
-    this.isWatching = true;
-    this.armSigint();
-    let lastStatus = "";
-    const startTime = Date.now();
-
+    if (this.active) throw new Error("Already watching a run");
+    let lastStatus: InngestRun["status"] | undefined;
     displayInfo(`Watching run ${runId}... (Press Ctrl+C to stop)`);
-
-    const checkRun = async () => {
-      try {
-        const run = await this.client.getRun(runId);
-
+    await this.poll(
+      options,
+      () => this.client.getRun(runId),
+      async (run) => {
         if (run.status !== lastStatus) {
           console.clear();
-          displayRunDetails(run);
+          await displayRunDetails(run);
           lastStatus = run.status;
         }
-
-        // Stop watching if run is completed/failed/cancelled
-        if (["Completed", "Failed", "Cancelled"].includes(run.status)) {
-          this.stopWatching();
-          displayInfo(`Run ${run.status.toLowerCase()}`);
-          return;
-        }
-
-        // Check timeout
-        if (options.maxDuration && Date.now() - startTime > options.maxDuration) {
-          this.stopWatching();
-          displayInfo("Watch timeout reached");
-          return;
-        }
-      } catch (error) {
-        displayError(error as Error);
-        this.stopWatching();
-        process.exitCode = 1;
-      }
-    };
-
-    // Initial check
-    await checkRun();
-
-    if (this.isWatching) {
-      this.intervalId = setInterval(checkRun, options.pollInterval);
-    }
+        return isActive(run) ? undefined : `Run ${run.status.toLowerCase()}`;
+      },
+    );
   }
 
   async watchEventRuns(eventId: string, options: WatchOptions): Promise<void> {
-    if (this.isWatching) {
-      throw new Error("Already watching runs");
-    }
-
-    this.isWatching = true;
-    this.armSigint();
-    let lastRunCount = 0;
-    const startTime = Date.now();
-
+    if (this.active) throw new Error("Already watching runs");
+    let previous: InngestRun[] = [];
     displayInfo(`Watching runs for event ${eventId}... (Press Ctrl+C to stop)`);
-
-    const checkRuns = async () => {
-      try {
-        const runs = await this.client.getEventRuns(eventId);
-
-        if (runs.length !== lastRunCount) {
+    await this.poll(
+      options,
+      () => this.client.getEventRuns(eventId),
+      async (runs) => {
+        if (
+          runs.length !== previous.length ||
+          runs.some(
+            (run, i) => run.run_id !== previous[i].run_id || run.status !== previous[i].status,
+          )
+        ) {
           console.clear();
           displayInfo(`Found ${runs.length} run(s) for event ${eventId}`);
-          runs.forEach((run) => {
+          for (const run of runs) {
             console.log(`\n📋 Run ${run.run_id.slice(-12)}`);
-            displayRunDetails(run);
-          });
-          lastRunCount = runs.length;
+            await displayRunDetails(run);
+          }
+          previous = runs;
         }
+        return runs.length && !runs.some(isActive) ? "All runs completed" : undefined;
+      },
+    );
+  }
 
-        // Check if all runs are completed or still pending
-        const activeRuns = runs.filter(
-          (run) => run.status === "Running" || run.status === "Queued",
-        );
-        if (activeRuns.length === 0 && runs.length > 0) {
+  private async poll<T>(
+    options: WatchOptions,
+    lookup: () => Promise<T>,
+    render: (value: T) => Promise<string | undefined>,
+  ): Promise<void> {
+    // A stopped request may settle after a new watch starts on this instance.
+    const watch: { timer?: NodeJS.Timeout } = {};
+    this.active = watch;
+    process.on("SIGINT", this.onSigint);
+    const start = Date.now();
+    let busy = false;
+    const check = async () => {
+      if (busy || this.active !== watch) return;
+      busy = true;
+      try {
+        const value = await lookup();
+        if (this.active !== watch) return;
+        const done = await render(value);
+        if (this.active !== watch) return;
+        if (done || (options.maxDuration && Date.now() - start > options.maxDuration)) {
           this.stopWatching();
-          displayInfo("All runs completed");
-          return;
-        }
-
-        // Check timeout
-        if (options.maxDuration && Date.now() - startTime > options.maxDuration) {
-          this.stopWatching();
-          displayInfo("Watch timeout reached");
-          return;
+          displayInfo(done ?? "Watch timeout reached");
         }
       } catch (error) {
-        displayError(error as Error);
+        if (this.active !== watch) return;
         this.stopWatching();
+        displayError(error instanceof Error ? error : new Error(String(error)));
         process.exitCode = 1;
+      } finally {
+        busy = false;
       }
     };
 
-    // Initial check
-    await checkRuns();
-
-    if (this.isWatching) {
-      this.intervalId = setInterval(checkRuns, options.pollInterval);
-    }
+    await check();
+    if (this.active === watch) watch.timer = setInterval(check, options.pollInterval);
   }
 
   stopWatching(): void {
-    this.isWatching = false;
-    if (this.intervalId) {
-      clearInterval(this.intervalId);
-      this.intervalId = null;
-    }
-    this.disarmSigint();
-  }
-
-  private armSigint(): void {
-    if (this.sigintArmed) {
-      return;
-    }
-    process.on("SIGINT", this.onSigint);
-    this.sigintArmed = true;
-  }
-
-  private disarmSigint(): void {
-    if (!this.sigintArmed) {
-      return;
-    }
+    clearInterval(this.active?.timer);
+    this.active = undefined;
     process.removeListener("SIGINT", this.onSigint);
-    this.sigintArmed = false;
   }
 }
