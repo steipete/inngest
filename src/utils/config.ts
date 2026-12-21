@@ -24,7 +24,6 @@ export interface ConfigOptions {
 }
 
 export function getConfig(options: ConfigOptions = {}): ApiConfig {
-  // Check if signing key is set at all
   if (!process.env.INNGEST_SIGNING_KEY) {
     throw new Error(
       "🔑 Missing INNGEST_SIGNING_KEY environment variable!\n\n" +
@@ -38,13 +37,7 @@ export function getConfig(options: ConfigOptions = {}): ApiConfig {
     );
   }
 
-  const envResult = EnvSchema.safeParse({
-    INNGEST_SIGNING_KEY: process.env.INNGEST_SIGNING_KEY,
-    INNGEST_API_URL: process.env.INNGEST_API_URL,
-    INNGEST_DEV_SERVER_URL: process.env.INNGEST_DEV_SERVER_URL,
-    INNGEST_DEV_SERVER_PORT: process.env.INNGEST_DEV_SERVER_PORT,
-    INNGEST_ENV: process.env.INNGEST_ENV,
-  });
+  const envResult = EnvSchema.safeParse(process.env);
 
   if (!envResult.success) {
     const errors = envResult.error.issues.map((issue) => issue.message).join("\n");
@@ -55,32 +48,22 @@ export function getConfig(options: ConfigOptions = {}): ApiConfig {
     );
   }
 
-  // Determine the base URL based on environment
-  let baseUrl: string;
-
-  if (options.env === "dev") {
-    // Dev environment - use local dev server
-    const devPort =
-      options.devPort ||
-      (envResult.data.INNGEST_DEV_SERVER_PORT
-        ? parseInt(envResult.data.INNGEST_DEV_SERVER_PORT, 10)
-        : 8288);
-    baseUrl = envResult.data.INNGEST_DEV_SERVER_URL || `http://localhost:${devPort}`;
-  } else {
-    // Production environment (default)
-    baseUrl = envResult.data.INNGEST_API_URL || "https://api.inngest.com";
-  }
-
-  const environmentSlug = options.environmentSlug ?? envResult.data.INNGEST_ENV ?? undefined;
-
-  const configData = {
-    signingKey: envResult.data.INNGEST_SIGNING_KEY,
-    baseUrl,
-    environmentSlug,
-  };
-
-  // Validate the final config
-  return ApiConfigSchema.parse(configData);
+  const {
+    INNGEST_SIGNING_KEY,
+    INNGEST_API_URL,
+    INNGEST_DEV_SERVER_URL,
+    INNGEST_DEV_SERVER_PORT,
+    INNGEST_ENV,
+  } = envResult.data;
+  const port = options.devPort || parseInt(INNGEST_DEV_SERVER_PORT || "8288", 10);
+  return ApiConfigSchema.parse({
+    signingKey: INNGEST_SIGNING_KEY,
+    baseUrl:
+      options.env === "dev"
+        ? INNGEST_DEV_SERVER_URL || `http://localhost:${port}`
+        : INNGEST_API_URL || "https://api.inngest.com",
+    environmentSlug: options.environmentSlug ?? INNGEST_ENV,
+  });
 }
 
 export function validateRunId(runId: string): boolean {

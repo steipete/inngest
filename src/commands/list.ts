@@ -1,7 +1,5 @@
 import { Command } from "commander";
-import { InngestClient } from "../api/client.js";
-import type { InngestRun } from "../api/types.js";
-import { type Environment, getConfig } from "../utils/config.js";
+import { commandClient } from "../utils/command-client.js";
 import {
   displayError,
   displayInfo,
@@ -11,11 +9,10 @@ import {
   prepareRunDetailsForJSON,
   prepareRunsForJSON,
 } from "../utils/display.js";
-import type { CollectRunsOptions } from "../utils/run-collection.js";
 import { collectRuns } from "../utils/run-collection.js";
 
 export function createListCommand(): Command {
-  const command = new Command("list")
+  return new Command("list")
     .aliases(["runs"])
     .description("List runs with optional filtering")
     .option(
@@ -80,139 +77,62 @@ export function createListCommand(): Command {
     .option("--format <format>", "Output format: table or json (default: table)", "table")
     .action(async (options, command) => {
       try {
-        const globalOpts = command.parent?.opts() || {};
-        const config = getConfig({
-          env: globalOpts.env as Environment,
-          devPort: globalOpts.devPort,
-          environmentSlug: globalOpts.envSlug,
-        });
-        const client = new InngestClient(config, { verbose: options.verbose });
-
+        const client = commandClient(command, options.verbose);
         const functionFilter = options.function || options.functionName;
-        const envIndicator = globalOpts.env === "dev" ? " [DEV]" : "";
-        const isJsonFormat = options.format === "json";
-
-        if (!isJsonFormat) {
+        const json = options.format === "json";
+        if (!json) {
+          const envIndicator = command.parent?.opts().env === "dev" ? " [DEV]" : "";
           displayInfo(
             `Fetching runs${options.status ? ` with status: ${options.status}` : ""}${functionFilter ? ` for function: ${functionFilter}` : ""}${envIndicator}...`,
           );
         }
 
-        const runCollectionOptions: CollectRunsOptions = {
-          limit: options.limit,
-          fetchAll: Boolean(options.all),
-        };
-        if (options.status) runCollectionOptions.status = options.status;
-        if (functionFilter) runCollectionOptions.function_id = functionFilter;
-        if (options.cursor) runCollectionOptions.cursor = options.cursor;
-        if (options.after) runCollectionOptions.after = options.after;
-        if (options.before) runCollectionOptions.before = options.before;
-        if (options.hours) runCollectionOptions.hours = options.hours;
-
-        const {
-          runs: allRuns,
-          hasMore,
-          nextCursor,
-        } = await collectRuns(client, runCollectionOptions, {
-          onProgress: (message) => {
-            if (!isJsonFormat) {
-              displayInfo(message);
-            }
+        const { runs, nextCursor } = await collectRuns(
+          client,
+          {
+            limit: options.limit,
+            ...(options.status && { status: options.status }),
+            ...(functionFilter && { function_id: functionFilter }),
+            ...(options.cursor && { cursor: options.cursor }),
+            ...(options.after && { after: options.after }),
+            ...(options.before && { before: options.before }),
+            ...(options.hours && { hours: options.hours }),
           },
-        });
+          Boolean(options.all),
+          json ? undefined : displayInfo,
+        );
 
-        const outputOptions = { details: Boolean(options.details), all: Boolean(options.all) };
-
-        if (isJsonFormat) {
-          await outputRunsAsJson({
-            runs: allRuns,
-            client,
-            options: outputOptions,
-            hasMore,
-            nextCursor,
+        if (json) {
+          outputJSON({
+            runs: options.details
+              ? runs.map((run) =>
+                  prepareRunDetailsForJSON(run, client.getInputDataForRun(run.run_id)),
+                )
+              : prepareRunsForJSON(runs),
+            total: runs.length,
+            has_more: nextCursor !== null,
+            next_cursor: nextCursor,
           });
-        } else {
-          await outputRunsAsTable({
-            runs: allRuns,
-            client,
-            options: outputOptions,
-            hasMore,
-            nextCursor,
-            displayInfo,
-          });
+          return;
         }
+
+        if (options.details) {
+          for (const [i, run] of runs.entries()) {
+            if (i > 0) console.log("\n");
+            await displayRunDetails(run, client);
+          }
+        } else {
+          displayRunsTable(runs);
+        }
+
+        if (!options.all && nextCursor) {
+          console.log("");
+          displayInfo(`Use --cursor ${nextCursor} to get next page`);
+        }
+        displayInfo(`Total: ${runs.length} run(s)`);
       } catch (error) {
         displayError(error as Error);
         process.exit(1);
       }
     });
-
-  return command;
-}
-
-interface OutputOptions {
-  details: boolean;
-  all: boolean;
-}
-
-interface JsonOutputContext {
-  runs: InngestRun[];
-  client: InngestClient;
-  options: OutputOptions;
-  hasMore: boolean;
-  nextCursor: string | null;
-}
-
-interface TableOutputContext extends JsonOutputContext {
-  displayInfo: typeof displayInfo;
-}
-
-function outputRunsAsJson({ runs, client, options, hasMore, nextCursor }: JsonOutputContext): void {
-  if (options.details) {
-    const detailedRuns = runs.map((run) => {
-      const inputData = client.getInputDataForRun(run.run_id) || null;
-      return prepareRunDetailsForJSON(run, inputData);
-    });
-
-    outputJSON({
-      runs: detailedRuns,
-      total: runs.length,
-      has_more: hasMore,
-      next_cursor: hasMore ? nextCursor : null,
-    });
-    return;
-  }
-
-  outputJSON({
-    runs: prepareRunsForJSON(runs),
-    total: runs.length,
-    has_more: hasMore,
-    next_cursor: hasMore ? nextCursor : null,
-  });
-}
-
-async function outputRunsAsTable({
-  runs,
-  client,
-  options,
-  hasMore,
-  nextCursor,
-  displayInfo,
-}: TableOutputContext): Promise<void> {
-  if (options.details) {
-    for (let i = 0; i < runs.length; i++) {
-      const run = runs[i];
-      if (i > 0) console.log("\n");
-      await displayRunDetails(run, client);
-    }
-  } else {
-    displayRunsTable(runs);
-  }
-
-  if (!options.all && hasMore && nextCursor) {
-    console.log("");
-    displayInfo(`Use --cursor ${nextCursor} to get next page`);
-  }
-
-  displayInfo(`Total: ${runs.length} run(s)`);
 }
