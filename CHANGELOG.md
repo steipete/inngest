@@ -7,22 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.8] - 2026-12-21
+
+**Highlights:** Event watches now show status changes even when the run count stays the same. Failed lookups exit with status 1, bulk cancellations require a real ID, and the coverage tools include a security fix for semver.
+
 ### Fixed
 
 - Skip overlapping watch requests, ignore late responses after stopping, and refresh event details when a run changes status.
-
 - Exit watches with status 1 when an initial or later lookup fails, printing the error once. Thanks @SebTardif (#41).
 - Reject successful bulk-cancellation responses that omit the cancellation ID instead of reporting a fabricated ID. Thanks @SebTardif (#40).
 
 ### Changed
 
 - Remove the unused Ora dependency, update the build and test tools, and patch semver in the coverage toolchain. Thanks @dependabot (#44).
-
 - Refresh Axios, Vite, Oxfmt, Oxlint and setup-node after the three-day cooldown, retaining Node.js 20 support. Thanks @dependabot (#42, #43).
-
 - Refresh Node.js type definitions, Oxfmt, and Oxlint after the three-day cooldown while retaining Node.js 20 support and patched dependency overrides. Thanks @dependabot.
-
 - Refresh Axios, dotenv, Oxfmt, Oxlint, and compatible development-tool dependencies after the three-day cooldown while preserving Node.js 20 support and security overrides. Thanks @dependabot. (#37)
+
+### Verification
+
+[npm 0.10.8](https://www.npmjs.com/package/@steipete/inngest/v/0.10.8) · [Registry tarball](https://registry.npmjs.org/@steipete/inngest/-/inngest-0.10.8.tgz) · [Integrity and provenance metadata](https://registry.npmjs.org/@steipete/inngest/0.10.8) · [Release checksums](https://github.com/steipete/inngest/releases/download/v0.10.8/SHA256SUMS) · [Source CI](https://github.com/steipete/inngest/actions/runs/50784517393) · [Publication workflow](https://github.com/steipete/inngest/actions/workflows/release.yml)
 
 ## [0.10.7] - 2026-11-15
 
