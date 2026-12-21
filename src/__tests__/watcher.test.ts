@@ -88,16 +88,6 @@ describe("RunWatcher", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("propagates errors from getRun and stops watching", async () => {
-    const getRun = vi.fn().mockRejectedValue(new Error("boom"));
-    const watcher = new RunWatcher({ getRun } as unknown as InngestClient);
-
-    await watcher.watchRun(baseRun.run_id, { pollInterval: 1000 });
-
-    expect(displayError).toHaveBeenCalledWith(expect.objectContaining({ message: "boom" }));
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
   it("watches event runs until all complete", async () => {
     const firstRun = baseRun;
     const completedRun = {
@@ -118,7 +108,7 @@ describe("RunWatcher", () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(getEventRuns).toHaveBeenCalledTimes(2);
-    expect(displayRunDetails).toHaveBeenCalled();
+    expect(displayRunDetails).toHaveBeenCalledTimes(2);
     expect(displayInfo).toHaveBeenLastCalledWith("All runs completed");
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -147,5 +137,58 @@ describe("RunWatcher", () => {
     );
     expect(vi.getTimerCount()).toBe(0);
     expect(process.listenerCount("SIGINT")).toBe(listeners);
+  });
+
+  it.each(["run", "event"])(
+    "keeps one %s lookup in flight and ignores stale failures",
+    async (kind) => {
+      let fail!: (err: Error) => void;
+      const pending = new Promise<never>((_, reject) => {
+        fail = reject;
+      });
+      const active = kind === "run" ? baseRun : [baseRun];
+      const lookup = vi
+        .fn()
+        .mockResolvedValue(active)
+        .mockResolvedValueOnce(active)
+        .mockReturnValueOnce(pending);
+      const watcher = new RunWatcher({
+        getRun: lookup,
+        getEventRuns: lookup,
+      } as unknown as InngestClient);
+      const start = () =>
+        kind === "run"
+          ? watcher.watchRun(baseRun.run_id, { pollInterval: 1000 })
+          : watcher.watchEventRuns(baseRun.run_id, { pollInterval: 1000 });
+      try {
+        await start();
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(lookup).toHaveBeenCalledTimes(2);
+        watcher.stopWatching();
+        await start();
+        fail(new Error("stopped watch"));
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(displayError).not.toHaveBeenCalled();
+        expect(lookup).toHaveBeenCalledTimes(4);
+      } finally {
+        watcher.stopWatching();
+      }
+    },
+  );
+
+  it("shows event status changes even when the run count stays the same", async () => {
+    const getEventRuns = vi
+      .fn()
+      .mockResolvedValueOnce([baseRun])
+      .mockResolvedValueOnce([baseRun])
+      .mockResolvedValueOnce([{ ...baseRun, status: "Failed" }]);
+    const watcher = new RunWatcher({ getEventRuns } as unknown as InngestClient);
+    await watcher.watchEventRuns("event", { pollInterval: 1000 });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(displayRunDetails).toHaveBeenCalledTimes(2);
+    expect(displayRunDetails).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: "Failed" }),
+    );
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

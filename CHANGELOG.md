@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Skip overlapping watch requests, ignore late responses after stopping, and refresh event details when a run changes status.
+
 - Exit watches with status 1 when an initial or later lookup fails, printing the error once. Thanks @SebTardif (#41).
 - Reject successful bulk-cancellation responses that omit the cancellation ID instead of reporting a fabricated ID. Thanks @SebTardif (#40).
 
