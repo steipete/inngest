@@ -1,4 +1,5 @@
 import chalk from "chalk";
+import { scopeValue } from "../utils/arguments.js";
 import { Command } from "commander";
 import { InngestClient } from "../api/client.js";
 import { getConfig } from "../utils/config.js";
@@ -7,7 +8,7 @@ import { displayError, outputJSON } from "../utils/display.js";
 export function createCancellationStatusCommand(): Command {
   const command = new Command("cancellation-status")
     .description("Check the status of a bulk cancellation")
-    .argument("<cancellationId>", "Cancellation ID to check")
+    .argument("<cancellationId>", "Cancellation ID to check", scopeValue)
     .option("--format <format>", "Output format: table or json (default: table)", "table")
     .action(async (cancellationId, options) => {
       try {

@@ -1,4 +1,5 @@
-import { Command } from "commander";
+import { scopeValue } from "../utils/arguments.js";
+import { Command, InvalidArgumentError } from "commander";
 import { InngestClient } from "../api/client.js";
 import { getConfig, validateEventId, validateRunId } from "../utils/config.js";
 import { displayError } from "../utils/display.js";
@@ -7,15 +8,15 @@ import { RunWatcher } from "../utils/polling.js";
 export function createWatchCommand(): Command {
   const command = new Command("watch")
     .description("Watch runs in real-time")
-    .option("-r, --run <runId>", "Watch a specific run ID")
-    .option("-e, --event <eventId>", "Watch all runs for a specific event")
+    .option("-r, --run <runId>", "Watch a specific run ID", scopeValue)
+    .option("-e, --event <eventId>", "Watch all runs for a specific event", scopeValue)
     .option(
       "-i, --interval <seconds>",
       "Polling interval in seconds (default: 5)",
       (value) => {
         const num = parseInt(value, 10);
         if (Number.isNaN(num) || num < 1 || num > 300) {
-          throw new Error("Interval must be between 1 and 300 seconds");
+          throw new InvalidArgumentError("Interval must be between 1 and 300 seconds");
         }
         return num;
       },
@@ -24,7 +25,7 @@ export function createWatchCommand(): Command {
     .option("-t, --timeout <minutes>", "Maximum watch duration in minutes", (value) => {
       const num = parseInt(value, 10);
       if (Number.isNaN(num) || num < 1 || num > 60) {
-        throw new Error("Timeout must be between 1 and 60 minutes");
+        throw new InvalidArgumentError("Timeout must be between 1 and 60 minutes");
       }
       return num;
     })

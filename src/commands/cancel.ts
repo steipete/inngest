@@ -1,3 +1,4 @@
+import { scopeValue } from "../utils/arguments.js";
 import { Command } from "commander";
 import { z } from "zod";
 import { InngestClient } from "../api/client.js";
@@ -79,15 +80,24 @@ function bulkCancellationRequest(options: {
 export function createCancelCommand(): Command {
   const command = new Command("cancel")
     .description("Cancel runs")
-    .option("-r, --run <runId>", "Cancel a specific run")
-    .option("-f, --function <functionId>", "Cancel runs for a function (requires app-id)")
-    .option("-a, --app-id <appId>", "App ID for bulk cancellation")
-    .option("--after <timestamp>", "Cancel runs started after this timestamp (ISO 8601)")
+    .option("-r, --run <runId>", "Cancel a specific run", scopeValue)
+    .option(
+      "-f, --function <functionId>",
+      "Cancel runs for a function (requires app-id)",
+      scopeValue,
+    )
+    .option("-a, --app-id <appId>", "App ID for bulk cancellation", scopeValue)
+    .option(
+      "--after <timestamp>",
+      "Cancel runs started after this timestamp (ISO 8601)",
+      scopeValue,
+    )
     .option(
       "--before <timestamp>",
       "Cancel runs started before this timestamp (ISO 8601). Required for bulk cancellation and must be in the past",
+      scopeValue,
     )
-    .option("--if <expression>", "CEL expression for conditional cancellation")
+    .option("--if <expression>", "CEL expression for conditional cancellation", scopeValue)
     .option("--dry-run", "Show what would be cancelled without actually cancelling")
     .option("-y, --yes", "Skip confirmation prompt")
     .option("--format <format>", "Output format: table or json (default: table)", "table")

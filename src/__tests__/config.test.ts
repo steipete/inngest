@@ -94,6 +94,12 @@ describe("Config Utils", () => {
       expect(() => getConfig()).toThrow(/Environment validation failed/);
     });
 
+    it.each(["", "   "])("rejects a blank INNGEST_ENV: %j", (value) => {
+      process.env.INNGEST_SIGNING_KEY = "test-key";
+      process.env.INNGEST_ENV = value;
+      expect(() => getConfig()).toThrow(/INNGEST_ENV/);
+    });
+
     it("should read environment slug from env variable", () => {
       process.env.INNGEST_SIGNING_KEY = "test-key";
       process.env.INNGEST_ENV = "branch/my-feature";

@@ -1,3 +1,4 @@
+import { scopeValue } from "../utils/arguments.js";
 import { Command } from "commander";
 import { commandClient } from "../utils/command-client.js";
 import { validateEventId } from "../utils/config.js";
@@ -14,8 +15,12 @@ import { ensureRun } from "../utils/run-helpers.js";
 export function createStatusCommand(): Command {
   return new Command("status")
     .description("Get the status of runs")
-    .option("-r, --run <runId>", "Get status for a specific run ID (full or partial ID supported)")
-    .option("-e, --event <eventId>", "Get status for all runs of a specific event")
+    .option(
+      "-r, --run <runId>",
+      "Get status for a specific run ID (full or partial ID supported)",
+      scopeValue,
+    )
+    .option("-e, --event <eventId>", "Get status for all runs of a specific event", scopeValue)
     .option("--format <format>", "Output format: table or json (default: table)", "table")
     .action(async (options, command) => {
       try {

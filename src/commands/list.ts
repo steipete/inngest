@@ -1,4 +1,5 @@
-import { Command } from "commander";
+import { scopeValue } from "../utils/arguments.js";
+import { Command, InvalidArgumentError } from "commander";
 import { commandClient } from "../utils/command-client.js";
 import {
   displayError,
@@ -17,11 +18,11 @@ export function createListCommand(): Command {
     .description("List runs with optional filtering")
     .option(
       "-s, --status <status>",
-      "Filter by status. Available: Running, Completed, Failed, Cancelled",
+      "Filter by status. Available: Queued, Running, Completed, Failed, Cancelled",
       (value) => {
         if (!value || value.trim() === "") {
-          throw new Error(
-            "Status value is required. Available statuses: Running, Completed, Failed, Cancelled",
+          throw new InvalidArgumentError(
+            "Status value is required. Available statuses: Queued, Running, Completed, Failed, Cancelled",
           );
         }
 
@@ -29,7 +30,7 @@ export function createListCommand(): Command {
         const normalizedStatus = value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 
         if (!validStatuses.includes(normalizedStatus)) {
-          throw new Error(
+          throw new InvalidArgumentError(
             `Invalid status "${value}". Available statuses: ${validStatuses.join(", ")}`,
           );
         }
@@ -40,20 +41,30 @@ export function createListCommand(): Command {
     .option(
       "-f, --function <functionId>",
       "Filter by function ID or function name (supports partial matches)",
+      scopeValue,
     )
     .option(
       "-n, --function-name <name>",
       'Filter by function name (partial match, e.g., "embeddings/reconcile")',
+      scopeValue,
     )
-    .option("--after <timestamp>", "Show runs started after this timestamp (ISO 8601 format)")
-    .option("--before <timestamp>", "Show runs started before this timestamp (ISO 8601 format)")
+    .option(
+      "--after <timestamp>",
+      "Show runs started after this timestamp (ISO 8601 format)",
+      scopeValue,
+    )
+    .option(
+      "--before <timestamp>",
+      "Show runs started before this timestamp (ISO 8601 format)",
+      scopeValue,
+    )
     .option(
       "--hours <hours>",
       "Show runs from the last N hours (default: 24 when filtering by status)",
       (value) => {
         const num = parseInt(value, 10);
         if (Number.isNaN(num) || num <= 0) {
-          throw new Error("Hours must be a positive number");
+          throw new InvalidArgumentError("Hours must be a positive number");
         }
         return num;
       },
@@ -64,13 +75,13 @@ export function createListCommand(): Command {
       (value) => {
         const num = parseInt(value, 10);
         if (Number.isNaN(num) || num <= 0 || num > 100) {
-          throw new Error("Limit must be a number between 1 and 100");
+          throw new InvalidArgumentError("Limit must be a number between 1 and 100");
         }
         return num;
       },
       20,
     )
-    .option("--cursor <cursor>", "Pagination cursor for next page")
+    .option("--cursor <cursor>", "Pagination cursor for next page", scopeValue)
     .option("--all", "Fetch all results (ignores limit, may take time)")
     .option("--details", "Show full details for each run instead of table format")
     .option("-v, --verbose", "Show detailed debug information during execution")
