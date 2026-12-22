@@ -37,6 +37,16 @@ function runCLI(
 
 describe("CLI Behavior", () => {
   describe("Help command", () => {
+    it.each(["status", "jobs", "watch", "cancel", "cancellation-status", "help"])(
+      "%s --help displays only help",
+      async (name) => {
+        const result = await runCLI([name, "--help"], { INNGEST_SIGNING_KEY: "" });
+        expect(result.code).toBe(0);
+        expect(result.stderr).toBe("");
+        expect(result.stdout).toMatch(/^Usage: inngest /);
+      },
+    );
+
     it("should display help with --help flag and exit with code 0", async () => {
       const result = await runCLI(["--help"]);
 
@@ -115,6 +125,16 @@ describe("CLI Behavior", () => {
   });
 
   describe("Environment option", () => {
+    it.each(["", "  ", "--yes"])(
+      "rejects invalid environment slugs before cancellation: %j",
+      async (slug) => {
+        const result = await runCLI(["cancel", "--dry-run", "--env-slug", slug]);
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain("--env-slug");
+        expect(result.stdout).toBe("");
+      },
+    );
+
     it("should reject invalid environment values", async () => {
       const result = await runCLI(["--env", "invalid", "list"]);
 

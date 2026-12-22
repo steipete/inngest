@@ -63,6 +63,58 @@ describe("Command Logic Integration", () => {
     vi.unstubAllEnvs();
   });
 
+  describe("scope arguments", () => {
+    for (const [create, flags] of [
+      [createListCommand, ["--function", "--function-name", "--after", "--before", "--cursor"]],
+      [createStatusCommand, ["--run", "--event"]],
+      [createWatchCommand, ["--run", "--event"]],
+      [createCancelCommand, ["--run", "--function", "--app-id", "--before", "--after", "--if"]],
+      [createJobsCommand, [""]],
+      [createCancellationStatusCommand, [""]],
+    ] as const) {
+      it.each(flags.map((flag) => [flag]))(
+        `${create().name()} rejects missing or blank %s`,
+        async (flag) => {
+          for (const value of [[], [""], ["  \t"], ...(flag ? [["--help"], ["-y"]] : [])]) {
+            const command = create()
+              .exitOverride()
+              .configureOutput({ writeErr: () => {} });
+            const args = flag ? [flag, ...value] : value;
+            await expect(command.parseAsync(args, { from: "user" })).rejects.toThrow(
+              /missing|non-blank/i,
+            );
+          }
+        },
+      );
+    }
+
+    it.each(["--after", "--if", "--run"])(
+      "keeps blank %s from widening a confirmed cancellation",
+      async (flag) => {
+        const command = createCancelCommand()
+          .exitOverride()
+          .configureOutput({ writeErr: () => {} });
+        await expect(
+          command.parseAsync(
+            [
+              "--app-id",
+              "demo",
+              "--function",
+              "email",
+              "--before",
+              "2024-01-02T00:00:00Z",
+              "--yes",
+              flag,
+              "",
+            ],
+            { from: "user" },
+          ),
+        ).rejects.toThrow(flag);
+        expect(mockClientInstance.bulkCancel).not.toHaveBeenCalled();
+      },
+    );
+  });
+
   describe("List command", () => {
     const run: InngestRun = {
       run_id: "01HWAVJ8ASQ5C3FXV32JS9DV9Q",

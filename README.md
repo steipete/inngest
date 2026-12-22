@@ -26,6 +26,8 @@ inngest list --env dev --dev-port 8080
 inngest list --env-slug branch/demo --limit 2 --format json
 ```
 
+Omit optional filters to leave them unset. Empty or whitespace-only selectors, including `--env-slug` and `INNGEST_ENV`, are errors. For example, `cancel --after "$START" --if "$CONDITION"` stops before submitting a request if either value is blank.
+
 ## Find runs
 
 `runs` is an alias for `list`. The default limit is 20. Use `--limit` for 1–100 results or `--all` to request pages of 100 while the client supplies a continuation cursor, with a safety limit of 1,000. The current event-based lookup can return a partial list. It does not expose a next cursor.

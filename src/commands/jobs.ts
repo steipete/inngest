@@ -1,3 +1,4 @@
+import { scopeValue } from "../utils/arguments.js";
 import { Command } from "commander";
 import { commandClient } from "../utils/command-client.js";
 import {
@@ -11,7 +12,7 @@ import { ensureRun } from "../utils/run-helpers.js";
 export function createJobsCommand(): Command {
   return new Command("jobs")
     .description("Get job details for a run")
-    .argument("<runId>", "Run ID to get jobs for")
+    .argument("<runId>", "Run ID to get jobs for", scopeValue)
     .option("--format <format>", "Output format: table or json (default: table)", "table")
     .action(async (runIdInput, options, command) => {
       try {

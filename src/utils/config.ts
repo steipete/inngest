@@ -12,7 +12,7 @@ const EnvSchema = z.object({
   INNGEST_API_URL: z.string().url().optional(),
   INNGEST_DEV_SERVER_URL: z.string().url().optional(),
   INNGEST_DEV_SERVER_PORT: z.string().optional(),
-  INNGEST_ENV: z.string().min(1).optional(),
+  INNGEST_ENV: z.string().trim().min(1, "INNGEST_ENV must not be blank").optional(),
 });
 
 export type Environment = "prod" | "dev";

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Reject missing and blank selectors before lookups or cancellations, including empty run IDs, time bounds, conditions and environment slugs.
+- Exit successfully without error output for `inngest help` and `inngest help --help`.
+
 ## [0.10.8] - 2026-12-21
 
 **Highlights:** Event watches now show status changes even when the run count stays the same. Failed lookups exit with status 1, bulk cancellations require a real ID, and the coverage tools include a security fix for semver.
