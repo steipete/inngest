@@ -7,10 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.9] - 2026-12-22
+
+**Highlights:** An empty `--run` could select bulk cancellation, and an empty `--after` or `--if` could drop the intended restriction. The CLI now rejects these values before sending a request (#49).
+
 ### Fixed
 
 - Reject missing and blank selectors before lookups or cancellations, including empty run IDs, time bounds, conditions and environment slugs.
 - Exit successfully without error output for `inngest help` and `inngest help --help`.
+
+### Verification
+
+[npm 0.10.9](https://www.npmjs.com/package/@steipete/inngest/v/0.10.9) · [Registry tarball](https://registry.npmjs.org/@steipete/inngest/-/inngest-0.10.9.tgz) · [Integrity and provenance metadata](https://registry.npmjs.org/@steipete/inngest/0.10.9) · [Release checksums](https://github.com/steipete/inngest/releases/download/v0.10.9/SHA256SUMS) · [Source CI](https://github.com/steipete/inngest/actions/runs/51168406437) · [Publication workflow](https://github.com/steipete/inngest/actions/workflows/release.yml)
 
 ## [0.10.8] - 2026-12-21
 
