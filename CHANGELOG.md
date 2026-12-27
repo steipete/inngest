@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Update Oxfmt and Oxlint while keeping the Node.js 20 minimum and the Vite and esbuild overrides. Thanks @dependabot (#51).
+
 ## [0.10.9] - 2026-12-22
 
 **Highlights:** An empty `--run` could select bulk cancellation, and an empty `--after` or `--if` could drop the intended restriction. The CLI now rejects these values before sending a request (#49).
